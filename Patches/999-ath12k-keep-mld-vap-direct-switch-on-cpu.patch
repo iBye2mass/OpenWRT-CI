@@ -1,0 +1,36 @@
+From: SBE1V1K Custom Build <noreply@localhost>
+Subject: [PATCH] wifi: ath12k: keep MLD AP Direct Switch VPs on CPU delivery
+
+An MLD AP netdev (e.g. 5G+6G ap-mld0) shares a single PPE virtual port
+across multiple PCI radios. When the last MLO client disconnects while
+non-MLO peers remain on different radios, each radio independently calls
+qcom_ppe_ds_vp_route(vp, true) and overwrites the shared VP hardware
+queue with its own ds->queue, blackholing offloaded downlink traffic for
+peers on the other radio.
+
+Keep MLD AP VIFs on CPU delivery (direct=false) in
+ath12k_ds_vif_can_direct() so single-radio APs retain Direct Switch TX
+while multi-radio MLD APs never overwrite each other's VP queue.
+
+--- a/drivers/net/wireless/ath/ath12k/wifi7/ppe_ds.c
++++ b/drivers/net/wireless/ath/ath12k/wifi7/ppe_ds.c
+@@ -1115,7 +1115,9 @@
+ 	return 0;
+ }
+ 
+-/* Keep CPU delivery while any authorized peer lacks a submitted route. */
++/* Keep CPU delivery while any authorized peer lacks a submitted route,
++ * or when an MLD AP netdev spans multiple radios sharing one PPE VP.
++ */
+ static bool ath12k_ds_vif_can_direct(struct ath12k_ds *ds,
+ 				     struct ath12k_vif *vif)
+ {
+@@ -1123,6 +1125,8 @@
+ 	bool found = false;
+ 
+ 	lockdep_assert_held(&ds->control_lock);
++	if (ieee80211_vif_is_mld(vif->vif))
++		return false;
+ 	list_for_each_entry(peer, &ds->peers, list) {
+ 		if (peer->vif != vif)
+ 			continue;
