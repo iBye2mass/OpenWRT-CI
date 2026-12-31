@@ -38,17 +38,3 @@ FIX "theme-aurora" "$AURORA_PATH" find "$AURORA_PATH" -type f -name '*.template'
 #修改natmapt菜单位置
 NATMAPT_FILE="$PACKAGE_PATH/luci-app-natmapt/root/usr/share/luci/menu.d/luci-app-natmap.json"
 FIX "natmapt" "$NATMAPT_FILE" sed -i "s/network/services/g" "$NATMAPT_FILE"
-
-#修复多芯片 ap-mld0 共享 PPE VP 队列互抢导致 6G 终端硬件分载断流（VIKINGYFY/immortalwrt#247）
-ATH12K_PATCH_DIR="$PACKAGE_PATH/kernel/mac80211/patches/ath12k"
-ATH12K_MLD_PATCH="$GITHUB_WORKSPACE/Patches/999-ath12k-keep-mld-vap-direct-switch-on-cpu.patch"
-if [ -d "$ATH12K_PATCH_DIR" ] && [ -f "$ATH12K_MLD_PATCH" ]; then
-	if grep -q 'ath12k_ds_vif_can_direct' "$ATH12K_PATCH_DIR"/906-04*.patch 2>/dev/null; then
-		if grep -A 15 'ath12k_ds_vif_can_direct(' "$ATH12K_PATCH_DIR"/*.patch 2>/dev/null | grep -q 'ieee80211_vif_is_mld'; then
-			echo "ath12k MLD Direct-Switch fix already present upstream; skipping local patch."
-		else
-			cp -f "$ATH12K_MLD_PATCH" "$ATH12K_PATCH_DIR/"
-			echo "ath12k MLD Direct-Switch patch installed!"
-		fi
-	fi
-fi
